@@ -223,6 +223,169 @@ class FileApiTests(unittest.TestCase):
         self.assertEqual(history["count"], 2)
         self.assertEqual(history["entries"][0]["id"], third["id"])
 
+    def test_update_overview_groups_hacs_apps_and_tracks_history(self):
+        states = [
+            {
+                "entity_id": "update.yaml_manager",
+                "state": "on",
+                "attributes": {
+                    "title": "HA Maintenance Hub",
+                    "installed_version": "1.0.0",
+                    "latest_version": "1.1.0",
+                    "release_summary": "Neue Wartungsansicht",
+                    "release_url": "https://example.test/release",
+                },
+            },
+            {
+                "entity_id": "update.hacs_weather",
+                "state": "off",
+                "attributes": {
+                    "friendly_name": "Weather Card Update",
+                    "installed_version": "2.0.0",
+                    "latest_version": "2.0.0",
+                },
+            },
+        ]
+        registry = [
+            {"entity_id": "update.yaml_manager", "platform": "hassio"},
+            {"entity_id": "update.hacs_weather", "platform": "hacs"},
+        ]
+
+        def fake_home_assistant_request(path, method="GET", payload=None):
+            self.assertEqual(method, "GET")
+            self.assertIsNone(payload)
+            if path == "states":
+                return states
+            if path == "config/entity_registry/list":
+                return registry
+            self.fail(f"Unexpected Home Assistant path: {path}")
+
+        with patch.object(app, "home_assistant_request", side_effect=fake_home_assistant_request):
+            first = app.update_overview()
+            states[0]["attributes"]["latest_version"] = "1.2.0"
+            second = app.update_overview()
+
+        self.assertTrue(first["available"])
+        self.assertEqual(first["summary"]["total"], 2)
+        self.assertEqual(first["summary"]["appUpdates"], 1)
+        self.assertEqual(first["apps"][0]["source"], "Home Assistant Supervisor")
+        self.assertEqual(first["hacs"][0]["entityId"], "update.hacs_weather")
+        updated_app = next(item for item in second["apps"] if item["entityId"] == "update.yaml_manager")
+        self.assertEqual(updated_app["history"][0]["latestVersion"], "1.2.0")
+        self.assertEqual(updated_app["history"][1]["latestVersion"], "1.1.0")
+
+    def test_install_update_calls_home_assistant_update_service(self):
+        calls = []
+
+        def fake_home_assistant_request(path, method="GET", payload=None):
+            calls.append((path, method, payload))
+            if path == "states":
+                return [
+                    {
+                        "entity_id": "update.yaml_manager",
+                        "state": "on",
+                        "attributes": {
+                            "title": "HA Maintenance Hub",
+                            "installed_version": "1.0.0",
+                            "latest_version": "1.1.0",
+                        },
+                    }
+                ]
+            if path == "config/entity_registry/list":
+                return [{"entity_id": "update.yaml_manager", "platform": "hassio"}]
+            return [{"result": "ok"}]
+
+        with patch.object(app, "home_assistant_request", side_effect=fake_home_assistant_request):
+            result = app.install_update({"entityId": "update.yaml_manager", "skipPrecheck": True})
+
+        self.assertEqual(
+            calls,
+            [
+                ("states", "GET", None),
+                ("config/entity_registry/list", "GET", None),
+                ("services/update/install", "POST", {"entity_id": "update.yaml_manager"}),
+            ],
+        )
+        self.assertEqual(result["entityId"], "update.yaml_manager")
+        with self.assertRaises(app.ApiError):
+            app.install_update({"entityId": "sensor.yaml_manager"})
+
+    def test_update_planner_persists_and_cancels_jobs(self):
+        def fake_home_assistant_request(path, method="GET", payload=None):
+            if path == "states":
+                return [
+                    {
+                        "entity_id": "update.yaml_manager",
+                        "state": "on",
+                        "attributes": {
+                            "title": "HA Maintenance Hub",
+                            "installed_version": "1.0.0",
+                            "latest_version": "1.1.0",
+                        },
+                    }
+                ]
+            if path == "config/entity_registry/list":
+                return [{"entity_id": "update.yaml_manager", "platform": "hassio"}]
+            return {}
+
+        with patch.object(app, "home_assistant_request", side_effect=fake_home_assistant_request):
+            scheduled = app.schedule_update(
+                {
+                    "entityId": "update.yaml_manager",
+                    "runAt": "2030-01-01T03:00:00Z",
+                    "backup": True,
+                }
+            )
+            plan = app.update_plan()
+            canceled = app.cancel_scheduled_update(scheduled["job"]["id"])
+
+        self.assertEqual(plan["pending"], 1)
+        self.assertEqual(plan["jobs"][0]["targetVersion"], "1.1.0")
+        self.assertEqual(canceled["plan"]["count"], 0)
+
+    def test_pre_update_check_blocks_without_backup(self):
+        def fake_home_assistant_request(path, method="GET", payload=None):
+            if path == "states":
+                return [
+                    {
+                        "entity_id": "update.yaml_manager",
+                        "state": "on",
+                        "attributes": {
+                            "title": "HA Maintenance Hub",
+                            "installed_version": "1.0.0",
+                            "latest_version": "1.1.0",
+                        },
+                    }
+                ]
+            if path == "config/entity_registry/list":
+                return [{"entity_id": "update.yaml_manager", "platform": "hassio"}]
+            if path == "config/core/check_config":
+                return {"result": "valid"}
+            return {}
+
+        with patch.object(app, "home_assistant_request", side_effect=fake_home_assistant_request):
+            result = app.pre_update_check("update.yaml_manager")
+
+        self.assertFalse(result["ready"])
+        self.assertTrue(any(check["title"] == "Backup" and check["status"] == "error" for check in result["checks"]))
+
+    def test_maintenance_report_combines_cockpit_sources(self):
+        with (
+            patch.object(app, "update_overview", return_value={"summary": {"available": 1, "appUpdates": 1, "hacsUpdates": 0}}),
+            patch.object(app, "preflight", return_value={"ready": True, "status": "ok", "blockers": 0, "warnings": 0}),
+            patch.object(app, "backup_overview", return_value={"summary": {"backups": 1, "snapshots": 1, "errors": 0, "warnings": 0}}),
+            patch.object(app, "git_remote_status", return_value={"available": True, "dirty": False, "diverged": False, "ahead": 0, "behind": 0}),
+            patch.object(app, "database_health", return_value={"available": True, "quickCheck": "ok", "summary": {"tables": 1}}),
+            patch.object(app, "entity_health", return_value={"summary": {"referenced": 1, "unknown": 0, "unavailable": 0, "disabled": 0}}),
+            patch.object(app, "security_scan", return_value={"counts": {"error": 0, "warning": 0}}),
+            patch.object(app, "repair_issues", return_value={"available": True, "message": "0 Repair-Issues geladen.", "summary": {"total": 0, "fixable": 0}, "issues": []}),
+        ):
+            report = app.maintenance_report()
+
+        self.assertIn("# HA Maintenance Report", report["content"])
+        self.assertIn("Offene Updates: 1", report["content"])
+        self.assertTrue(Path(report["path"]).is_file())
+
     def test_trash_history_restore_and_purge_preserve_metadata(self):
         created = app.write_file(
             "trash/test.yaml",

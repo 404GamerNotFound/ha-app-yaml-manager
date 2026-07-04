@@ -346,6 +346,11 @@ def run_maintenance(backend: Any, triggered_by: Any = "manual") -> dict[str, Any
         if settings.get("maintenanceNotify") and status != "ok":
             run["notification"] = _notify_home_assistant(backend, run)
         updated = cleanup_history(backend, [run, *history])
+        try:
+            report = maintenance_report(backend)
+            run["report"] = {"path": report["path"], "generatedAt": report["generatedAt"]}
+        except Exception as exc:  # pragma: no cover - report must not break a run
+            run["report"] = {"error": str(exc)}
         return {**run, "historyCount": len(updated)}
     finally:
         _run_lock.release()
@@ -395,6 +400,173 @@ def maintenance_status(backend: Any) -> dict[str, Any]:
 def maintenance_history(backend: Any) -> dict[str, Any]:
     entries = load_history(backend)
     return {"count": len(entries), "entries": entries}
+
+
+def _safe_call(default: Any, function: Any, *args: Any, **kwargs: Any) -> Any:
+    try:
+        return function(*args, **kwargs)
+    except Exception as exc:  # pragma: no cover - cockpit should degrade, not fail wholesale
+        return {**default, "available": False, "message": str(exc)} if isinstance(default, dict) else default
+
+
+def _card(card_id: str, title: str, status: str, metric: Any, message: str) -> dict[str, Any]:
+    return {
+        "id": card_id,
+        "title": title,
+        "status": status,
+        "metric": metric,
+        "message": message,
+    }
+
+
+def maintenance_cockpit(backend: Any) -> dict[str, Any]:
+    status = maintenance_status(backend)
+    updates = _safe_call({"summary": {}, "available": False, "message": "Updates nicht verfügbar."}, backend.update_overview)
+    preflight = _safe_call({"status": "error", "ready": False, "blockers": 1, "warnings": 0}, backend.preflight)
+    backups = _safe_call({"summary": {"errors": 1, "warnings": 0, "backups": 0}}, backend.backup_overview)
+    remote = _safe_call({"available": False, "message": "Git nicht verfügbar."}, backend.git_remote_status)
+    database = _safe_call({"available": False, "message": "Datenbank nicht verfügbar."}, backend.database_health)
+    entity_health = _safe_call({"summary": {}}, backend.entity_health)
+    security = _safe_call({"counts": {}}, backend.security_scan)
+    repairs = _safe_call({"summary": {}, "available": False, "message": "Repair-Issues nicht verfügbar."}, backend.repair_issues)
+
+    update_summary = updates.get("summary", {})
+    backup_summary = backups.get("summary", {})
+    entity_summary = entity_health.get("summary", {})
+    security_counts = security.get("counts", {})
+    repair_summary = repairs.get("summary", {})
+    cards = [
+        _card(
+            "updates",
+            "Updates",
+            "warning" if update_summary.get("available", 0) else "ok",
+            update_summary.get("available", 0),
+            f"{update_summary.get('appUpdates', 0)} App/Add-on · {update_summary.get('hacsUpdates', 0)} HACS",
+        ),
+        _card(
+            "backups",
+            "Backups",
+            "error" if backup_summary.get("errors", 0) else "warning" if backup_summary.get("warnings", 0) or not backup_summary.get("backups", 0) else "ok",
+            backup_summary.get("backups", 0),
+            f"{backup_summary.get('snapshots', 0)} Snapshots · {backup_summary.get('errors', 0)} Fehler",
+        ),
+        _card(
+            "git",
+            "Git Sync",
+            "error" if not remote.get("available", True) else "warning" if remote.get("dirty") or remote.get("diverged") else "ok",
+            "OK" if remote.get("available", True) and not remote.get("dirty") else "Prüfen",
+            remote.get("message") or f"{remote.get('ahead', 0)} ahead · {remote.get('behind', 0)} behind",
+        ),
+        _card(
+            "preflight",
+            "HA Config",
+            "ok" if preflight.get("ready") else "error" if preflight.get("blockers", 0) else "warning",
+            preflight.get("status", "unknown"),
+            f"{preflight.get('blockers', 0)} Blocker · {preflight.get('warnings', 0)} Warnungen",
+        ),
+        _card(
+            "database",
+            "Recorder DB",
+            "ok" if database.get("available") and database.get("quickCheck") == "ok" else "warning",
+            database.get("quickCheck") or "n/a",
+            database.get("message") or f"{database.get('summary', {}).get('tables', 0)} Tabellen",
+        ),
+        _card(
+            "entities",
+            "Entity Health",
+            "warning" if entity_summary.get("unknown", 0) or entity_summary.get("unavailable", 0) else "ok",
+            entity_summary.get("unknown", 0) + entity_summary.get("unavailable", 0),
+            f"{entity_summary.get('referenced', 0)} referenziert · {entity_summary.get('disabled', 0)} deaktiviert",
+        ),
+        _card(
+            "security",
+            "Security",
+            "error" if security_counts.get("error", 0) else "warning" if security_counts.get("warning", 0) else "ok",
+            security_counts.get("error", 0) + security_counts.get("warning", 0),
+            f"{security_counts.get('error', 0)} Fehler · {security_counts.get('warning', 0)} Warnungen",
+        ),
+        _card(
+            "repairs",
+            "HA Repairs",
+            "warning" if repair_summary.get("total", 0) else "ok" if repairs.get("available") else "warning",
+            repair_summary.get("total", 0),
+            repairs.get("message", "Repair-Issues geladen."),
+        ),
+    ]
+    summary = {
+        "ok": sum(card["status"] == "ok" for card in cards),
+        "warning": sum(card["status"] == "warning" for card in cards),
+        "error": sum(card["status"] == "error" for card in cards),
+    }
+    return {
+        "generatedAt": _iso(),
+        "summary": summary,
+        "cards": cards,
+        "maintenance": status,
+        "updates": updates.get("summary", {}),
+        "preflight": {"status": preflight.get("status"), "blockers": preflight.get("blockers", 0), "warnings": preflight.get("warnings", 0)},
+        "backups": backup_summary,
+        "git": remote,
+        "database": database.get("summary", {}),
+        "entityHealth": entity_summary,
+        "security": security_counts,
+        "repairs": repairs,
+    }
+
+
+def _report_content(cockpit: dict[str, Any]) -> str:
+    lines = [
+        "# HA Maintenance Report",
+        "",
+        f"Erstellt: {cockpit.get('generatedAt', '')}",
+        "",
+        "## Cockpit",
+        "",
+    ]
+    for card in cockpit.get("cards", []):
+        lines.append(f"- **{card.get('title')}**: {card.get('status')} · {card.get('metric')} · {card.get('message')}")
+    latest = cockpit.get("maintenance", {}).get("latest")
+    lines.extend(["", "## Letzter Wartungslauf", ""])
+    if latest:
+        lines.append(f"- Status: {latest.get('status')}")
+        lines.append(f"- Zeitpunkt: {latest.get('createdAt')}")
+        lines.append(f"- Blocker: {latest.get('blockers', 0)}")
+        lines.append(f"- Warnungen: {latest.get('warnings', 0)}")
+    else:
+        lines.append("- Noch kein Wartungslauf gespeichert.")
+    repair_summary = cockpit.get("repairs", {}).get("summary", {})
+    lines.extend(
+        [
+            "",
+            "## Updates und Repairs",
+            "",
+            f"- Offene Updates: {cockpit.get('updates', {}).get('available', 0)}",
+            f"- HACS-Updates: {cockpit.get('updates', {}).get('hacsUpdates', 0)}",
+            f"- Repair-Issues: {repair_summary.get('total', 0)}",
+            f"- Davon fixable: {repair_summary.get('fixable', 0)}",
+            "",
+            "## Backups",
+            "",
+            f"- Backups: {cockpit.get('backups', {}).get('backups', 0)}",
+            f"- Snapshots: {cockpit.get('backups', {}).get('snapshots', 0)}",
+            f"- Fehler: {cockpit.get('backups', {}).get('errors', 0)}",
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def maintenance_report(backend: Any) -> dict[str, Any]:
+    cockpit = maintenance_cockpit(backend)
+    content = _report_content(cockpit)
+    path = backend.DATA_ROOT / "maintenance-report.md"
+    backend.atomic_write_path(path, content.encode("utf-8"))
+    return {
+        "generatedAt": cockpit["generatedAt"],
+        "path": str(path),
+        "content": content,
+        "cockpit": cockpit,
+    }
 
 
 def _scheduler_loop(backend: Any) -> None:

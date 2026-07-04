@@ -59,6 +59,8 @@ von YAML-Skripten, Automationen, Szenen und zugehörigen YAML-Ressourcen.
 - Dashboard-Hinweise können ausgeblendet oder als gegenstandslos markiert und wieder eingeblendet werden
 - Direkte Dashboard-Aktionen zum Öffnen betroffener Dateien, Konflikte, Blueprints, Security und Traces
 - Systemstatus im Dashboard für Home Assistant, Backups, Papierkorb und Importlimits
+- Update-Übersicht für Apps/Add-ons und HACS-Integrationen mit Versionshistorie, Risikoanzeige, Pre-Update-Check, Planung, Protokoll, Rollback-Hinweisen und Installationsaktion
+- Maintenance-Cockpit mit Update-, Backup-, Git-, HA-Config-, Recorder-, Entity-, Security- und Repair-Issue-Status sowie Markdown-Bericht
 - Einstellungsdialog für Aufbewahrung, Importlimits, Dashboard-Regeln, Theme und Speicherverhalten
 - Konfliktgeprüfter ZIP-Import und Export nach Datei, Kategorie oder Gesamtbestand
 - Responsive Ingress-Oberfläche mit Hell- und Dunkelmodus
@@ -415,3 +417,7 @@ Zustands-Hash zum Abbruch.
 Weitere Betriebsinformationen stehen in [yaml_manager/DOCS.md](yaml_manager/DOCS.md).
 Die ausführlichen Hinweise zur aktuellen Version stehen in
 [yaml_manager/RELEASE_NOTES.md](yaml_manager/RELEASE_NOTES.md).
+
+## Support
+
+If you find this project helpful, you can support it via PayPal: [paypal.me/TonyBrueser](https://www.paypal.com/paypalme/TonyBrueser)

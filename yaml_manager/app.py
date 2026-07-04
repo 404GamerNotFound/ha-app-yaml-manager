@@ -52,6 +52,7 @@ try:
     from . import semantic as semantic_service
     from . import settings as settings_service
     from . import traces as trace_service
+    from . import updates as update_service
     from .api import create_handler
     from .dependencies import (
         analyze_dependencies,
@@ -88,6 +89,7 @@ except ImportError:  # pragma: no cover - direct execution in the app container
     import semantic as semantic_service
     import settings as settings_service
     import traces as trace_service
+    import updates as update_service
     from api import create_handler
     from dependencies import (
         analyze_dependencies,
@@ -1514,8 +1516,52 @@ def maintenance_history() -> dict[str, Any]:
     return maintenance_service.maintenance_history(sys.modules[__name__])
 
 
+def maintenance_cockpit() -> dict[str, Any]:
+    return maintenance_service.maintenance_cockpit(sys.modules[__name__])
+
+
+def maintenance_report() -> dict[str, Any]:
+    return maintenance_service.maintenance_report(sys.modules[__name__])
+
+
 def run_maintenance(triggered_by: Any = "manual") -> dict[str, Any]:
     return maintenance_service.run_maintenance(sys.modules[__name__], triggered_by)
+
+
+def update_overview() -> dict[str, Any]:
+    return update_service.update_overview(sys.modules[__name__])
+
+
+def update_plan() -> dict[str, Any]:
+    return update_service.update_plan(sys.modules[__name__])
+
+
+def schedule_update(body: dict[str, Any]) -> dict[str, Any]:
+    return update_service.schedule_update(sys.modules[__name__], body)
+
+
+def cancel_scheduled_update(job_id: Any) -> dict[str, Any]:
+    return update_service.cancel_scheduled_update(sys.modules[__name__], job_id)
+
+
+def update_sessions() -> dict[str, Any]:
+    return update_service.update_sessions(sys.modules[__name__])
+
+
+def pre_update_check(entity_id: Any = "") -> dict[str, Any]:
+    return update_service.pre_update_check(sys.modules[__name__], entity_id)
+
+
+def update_rollback_guidance(entity_id: Any = "") -> dict[str, Any]:
+    return update_service.rollback_guidance(sys.modules[__name__], entity_id)
+
+
+def repair_issues() -> dict[str, Any]:
+    return update_service.repair_issues(sys.modules[__name__])
+
+
+def install_update(body: dict[str, Any]) -> dict[str, Any]:
+    return update_service.install_update(sys.modules[__name__], body)
 
 
 def run_home_assistant_object(body: dict[str, Any]) -> dict[str, Any]:
@@ -2825,6 +2871,7 @@ def main() -> None:
         SETTINGS_FILE = DATA_ROOT / "settings.json"
     ensure_directories()
     maintenance_service.start_scheduler(sys.modules[__name__])
+    update_service.start_scheduler(sys.modules[__name__])
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     print(f"HA Maintenance Hub listening on port {PORT}; packages={PACKAGES_ROOT}", flush=True)
     server.serve_forever()

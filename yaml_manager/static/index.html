@@ -48,6 +48,10 @@
                   <span class="sidebar-nav-icon" aria-hidden="true">MT</span>
                   <span><strong>Wartung</strong><small>Plan, Historie, Trends</small></span>
                 </button>
+                <button class="sidebar-nav-item updates-nav" id="updates-button" type="button" aria-label="Updates">
+                  <span class="sidebar-nav-icon" aria-hidden="true">UP</span>
+                  <span><strong>Updates</strong><small>Apps, Add-ons, HACS</small></span>
+                </button>
                 <button class="sidebar-nav-item review-nav" id="review-button" type="button" aria-label="Review-Modus">
                   <span class="sidebar-nav-icon" aria-hidden="true">RV</span>
                   <span><strong>Review</strong><small>Änderungspaket prüfen</small></span>
@@ -610,6 +614,13 @@
           <button class="button primary" id="maintenance-close" type="button">Editor öffnen</button>
         </div>
         <div class="maintenance-body">
+          <section class="admin-section maintenance-cockpit-section">
+            <div class="admin-section-heading">
+              <div><h3>Cockpit</h3><p id="maintenance-cockpit-summary">Maintenance-Cockpit wurde noch nicht geladen.</p></div>
+              <button class="button secondary" id="maintenance-report-generate" type="button">Bericht erzeugen</button>
+            </div>
+            <div class="health-grid" id="maintenance-cockpit-grid"></div>
+          </section>
           <section class="admin-section">
             <div class="admin-section-heading">
               <div><h3>Status</h3><p id="maintenance-summary">Wartung wurde noch nicht geladen.</p></div>
@@ -640,11 +651,93 @@
             </div>
             <div class="security-list" id="maintenance-findings"></div>
           </section>
+          <section class="admin-section maintenance-list-section">
+            <div class="admin-section-heading">
+              <div><h3>HA Repairs</h3><p id="maintenance-repairs-summary">Repair-Issues wurden noch nicht geladen.</p></div>
+            </div>
+            <div class="security-list" id="maintenance-repairs-list"></div>
+          </section>
           <section class="admin-section maintenance-history-section">
             <div class="admin-section-heading">
               <div><h3>Historie</h3><p>Statusänderungen und Delta zum vorherigen Lauf.</p></div>
             </div>
             <div class="security-list" id="maintenance-history-list"></div>
+          </section>
+          <section class="admin-section maintenance-report-section">
+            <div class="admin-section-heading">
+              <div><h3>Bericht</h3><p id="maintenance-report-summary">Noch kein Bericht erzeugt.</p></div>
+            </div>
+            <pre class="documentation-preview" id="maintenance-report-preview"></pre>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section class="updates-page hidden" id="updates-page">
+      <div class="updates-page-content">
+        <div class="dialog-header admin-dialog-header">
+          <div>
+            <h2>Updates</h2>
+            <p>Apps, Add-ons und HACS-Integrationen mit Versionen und Release-Infos.</p>
+          </div>
+          <button class="button primary" id="updates-close" type="button">Editor öffnen</button>
+        </div>
+        <div class="updates-body">
+          <section class="admin-section">
+            <div class="admin-section-heading">
+              <div><h3>Status</h3><p id="updates-summary">Updates wurden noch nicht geladen.</p></div>
+              <div class="documentation-actions">
+                <span class="remote-badge cache-badge" id="updates-badge">–</span>
+                <button class="button secondary" id="updates-refresh" type="button">Aktualisieren</button>
+              </div>
+            </div>
+            <div class="security-stats" id="updates-stats"></div>
+          </section>
+          <section class="admin-section updates-check-section">
+            <div class="admin-section-heading">
+              <div><h3>Pre-Update-Check</h3><p id="updates-precheck-summary">Wähle in einer Karte „Check“.</p></div>
+            </div>
+            <div class="security-list" id="updates-precheck-list"></div>
+          </section>
+          <section class="admin-section updates-plan-section">
+            <div class="admin-section-heading">
+              <div><h3>Update-Planer</h3><p>Geplante Updates laufen im nächsten passenden Wartungsfenster.</p></div>
+            </div>
+            <div class="update-plan-controls">
+              <label><span>Zeitpunkt</span><input id="updates-plan-at" type="datetime-local"></label>
+              <label class="settings-check"><input id="updates-plan-backup" type="checkbox" checked> Snapshot vorher erstellen</label>
+            </div>
+            <div class="security-list" id="updates-plan-list"></div>
+          </section>
+          <section class="admin-section updates-filter-section">
+            <div class="admin-section-heading">
+              <div><h3>Filter</h3><p>Nach Titel, Entity-ID, Quelle oder Version suchen.</p></div>
+            </div>
+            <label class="search-field updates-search"><span aria-hidden="true">⌕</span><input id="updates-filter" type="search" placeholder="Updates filtern"></label>
+          </section>
+          <section class="admin-section updates-list-section">
+            <div class="admin-section-heading">
+              <div><h3>Apps und Add-ons</h3><p>Update-Entitäten außerhalb von HACS.</p></div>
+            </div>
+            <div class="updates-list" id="updates-app-list"></div>
+          </section>
+          <section class="admin-section updates-list-section">
+            <div class="admin-section-heading">
+              <div><h3>HACS-Integrationen</h3><p>Von HACS bereitgestellte Update-Entitäten.</p></div>
+            </div>
+            <div class="updates-list" id="updates-hacs-list"></div>
+          </section>
+          <section class="admin-section updates-rollback-section">
+            <div class="admin-section-heading">
+              <div><h3>Rollback-Assistent</h3><p id="updates-rollback-summary">Backup- und Session-Kontext für den Notfall.</p></div>
+            </div>
+            <div class="security-list" id="updates-rollback-list"></div>
+          </section>
+          <section class="admin-section updates-session-section">
+            <div class="admin-section-heading">
+              <div><h3>Update-Protokoll</h3><p>Gestartete, geblockte und geplante Update-Aktionen.</p></div>
+            </div>
+            <div class="security-list" id="updates-session-list"></div>
           </section>
         </div>
       </div>

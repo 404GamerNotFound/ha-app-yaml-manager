@@ -67,6 +67,8 @@ const state = {
   compatibility: null,
   maintenance: null,
   maintenanceHistory: null,
+  updates: null,
+  updatesFilter: "",
   secrets: null,
   refactorPreview: null,
   preflight: null,
@@ -114,6 +116,9 @@ const elements = Object.fromEntries([
   "dashboard-button", "dashboard-dialog", "dashboard-close", "dashboard-refresh", "dashboard-cache-status", "dashboard-show-suppressed", "quality-score", "quality-stats", "dashboard-findings",
   "health-badge", "health-grid",
   "maintenance-button", "maintenance-page", "maintenance-close", "maintenance-run", "maintenance-refresh", "maintenance-open-settings", "maintenance-summary", "maintenance-badge", "maintenance-stats", "maintenance-settings-summary", "maintenance-next", "maintenance-checks", "maintenance-findings", "maintenance-history-list",
+  "maintenance-cockpit-summary", "maintenance-cockpit-grid", "maintenance-report-generate", "maintenance-report-summary", "maintenance-report-preview", "maintenance-repairs-summary", "maintenance-repairs-list",
+  "updates-button", "updates-page", "updates-close", "updates-refresh", "updates-summary", "updates-badge", "updates-stats", "updates-filter", "updates-app-list", "updates-hacs-list",
+  "updates-precheck-summary", "updates-precheck-list", "updates-plan-at", "updates-plan-backup", "updates-plan-list", "updates-rollback-summary", "updates-rollback-list", "updates-session-list",
   "review-button", "review-page", "review-close", "review-add-current", "review-clear", "review-preview", "review-apply", "review-summary", "review-list", "review-diff",
   "lint-button", "lint-page", "lint-close", "lint-refresh", "lint-save", "lint-summary", "lint-stats", "lint-list",
   "lint-require-alias", "lint-require-script-mode", "lint-require-automation-id", "lint-script-pattern", "lint-entity-pattern", "lint-allowed-domains", "lint-forbidden-plaintext", "lint-required-tags",
@@ -155,6 +160,7 @@ let suppressRouteUpdate = false;
 const sidebarToolLabels = {
   "dashboard-button": "Dashboard",
   "maintenance-button": "Wartung",
+  "updates-button": "Updates",
   "editor-button": "Editor",
   "package-files-button": "Package-Dateien",
   "review-button": "Review",
@@ -1842,10 +1848,10 @@ async function openCompatibilityPage() {
 }
 
 function closePages() {
-  ["dashboard-dialog", "maintenance-page", "file-browser-page", "configuration-dialog", "history-dialog", "git-dialog", "resource-dialog", "conflict-dialog", "search-replace-dialog", "transfer-dialog", "settings-dialog", "trash-dialog", "review-page", "git-page", "objects-dialog", "blueprints-page", "documentation-page", "security-page", "entity-health-page", "database-page", "backups-page", "graph-page", "lint-page", "compatibility-page", "refactor-page", "secrets-page", "preflight-page", "traces-page"].forEach((id) => {
+  ["dashboard-dialog", "maintenance-page", "updates-page", "file-browser-page", "configuration-dialog", "history-dialog", "git-dialog", "resource-dialog", "conflict-dialog", "search-replace-dialog", "transfer-dialog", "settings-dialog", "trash-dialog", "review-page", "git-page", "objects-dialog", "blueprints-page", "documentation-page", "security-page", "entity-health-page", "database-page", "backups-page", "graph-page", "lint-page", "compatibility-page", "refactor-page", "secrets-page", "preflight-page", "traces-page"].forEach((id) => {
     elements[id].classList.add("hidden");
   });
-  ["dashboard-button", "maintenance-button", "editor-button", "package-files-button", "configuration-button", "search-replace-button", "transfer-button", "settings-button", "trash-button", "review-button", "git-page-button", "objects-button", "blueprints-button", "documentation-button", "security-button", "entity-health-button", "database-button", "backups-button", "graph-button", "lint-button", "compatibility-button", "refactor-button", "secrets-button", "preflight-button", "traces-button"].forEach((id) => {
+  ["dashboard-button", "maintenance-button", "updates-button", "editor-button", "package-files-button", "configuration-button", "search-replace-button", "transfer-button", "settings-button", "trash-button", "review-button", "git-page-button", "objects-button", "blueprints-button", "documentation-button", "security-button", "entity-health-button", "database-button", "backups-button", "graph-button", "lint-button", "compatibility-button", "refactor-button", "secrets-button", "preflight-button", "traces-button"].forEach((id) => {
     elements[id].classList.remove("active");
   });
   requestAnimationFrame(updateSidebarToolSummary);
@@ -2983,6 +2989,52 @@ function renderMaintenance(status, history = state.maintenanceHistory) {
   }) : [emptyBlock("Noch keine Wartungshistorie.")]));
 }
 
+function renderMaintenanceCockpit(cockpit) {
+  const summary = cockpit?.summary || {};
+  elements["maintenance-cockpit-summary"].textContent = `${summary.error || 0} kritisch · ${summary.warning || 0} Hinweise · ${summary.ok || 0} OK`;
+  elements["maintenance-cockpit-grid"].replaceChildren(...((cockpit?.cards || []).map((card) => {
+    const item = document.createElement("div");
+    item.className = `health-card ${card.status === "error" ? "error" : card.status === "warning" ? "warn" : "ok"}`;
+    item.innerHTML = `<strong>${escapeHtml(card.title)}</strong><span>${escapeHtml(String(card.metric))} · ${escapeHtml(card.message || "")}</span>`;
+    return item;
+  })));
+  renderMaintenanceRepairs(cockpit?.repairs);
+}
+
+function renderMaintenanceRepairs(repairs) {
+  const issues = repairs?.issues || [];
+  elements["maintenance-repairs-summary"].textContent = repairs?.available
+    ? `${issues.length} Issues · ${repairs.summary?.fixable || 0} automatisch behebbar`
+    : repairs?.message || "Repair-Issues nicht verfügbar.";
+  elements["maintenance-repairs-list"].replaceChildren(...(issues.length ? issues.slice(0, 20).map((issue) => {
+    const item = document.createElement("div");
+    item.className = `dashboard-finding ${issue.severity === "critical" || issue.severity === "error" ? "error" : "warning"}`;
+    item.innerHTML = `<span class="finding-dot"></span><div><strong>${escapeHtml(issue.domain || "Home Assistant")} · ${escapeHtml(issue.issueId || issue.translationKey || "Repair")}</strong><small>${escapeHtml(issue.severity || "warning")}${issue.isFixable ? " · fixable" : ""}${issue.breaksInHaVersion ? ` · bricht in ${escapeHtml(issue.breaksInHaVersion)}` : ""}</small><small>${escapeHtml(issue.learnMoreUrl || "")}</small></div>`;
+    return item;
+  }) : [emptyBlock(repairs?.available ? "Keine Repair-Issues gemeldet." : "Repair-Issues konnten nicht geladen werden.")]));
+}
+
+function renderMaintenanceReport(report) {
+  elements["maintenance-report-summary"].textContent = `Bericht erzeugt: ${dateTimeLabel(report.generatedAt)}`;
+  elements["maintenance-report-preview"].textContent = report.content || "";
+  if (report.cockpit) renderMaintenanceCockpit(report.cockpit);
+}
+
+async function loadMaintenanceCockpit() {
+  const cockpit = await api("api/maintenance/cockpit");
+  renderMaintenanceCockpit(cockpit);
+  return cockpit;
+}
+
+async function generateMaintenanceReport() {
+  elements["maintenance-report-summary"].textContent = "Bericht wird erzeugt …";
+  try {
+    const report = await api("api/maintenance/report");
+    renderMaintenanceReport(report);
+    toast("Wartungsbericht erzeugt.", "success");
+  } catch (error) { toast(error.message, "error"); }
+}
+
 async function loadMaintenance({ forceHistory = false } = {}) {
   elements["maintenance-summary"].textContent = "Wartungsstatus wird geladen …";
   const status = await api("api/maintenance/status");
@@ -2991,6 +3043,9 @@ async function loadMaintenance({ forceHistory = false } = {}) {
     history = await api("api/maintenance/history");
   }
   renderMaintenance(status, history);
+  loadMaintenanceCockpit().catch((error) => {
+    elements["maintenance-cockpit-summary"].textContent = error.message;
+  });
   return status;
 }
 
@@ -3018,6 +3073,288 @@ async function openMaintenancePage() {
   elements["maintenance-button"].classList.add("active");
   updateSidebarToolSummary();
   try { await loadMaintenance({ forceHistory: true }); } catch (error) { toast(error.message, "error"); }
+}
+
+function updateStatusLabel(update) {
+  if (update.status === "available") return "Update";
+  if (update.status === "current") return "Aktuell";
+  if (update.status === "unavailable") return "Offline";
+  if (update.status === "unknown") return "Unklar";
+  return update.state || "Status";
+}
+
+function updateMatchesFilter(update) {
+  const term = state.updatesFilter.trim().toLocaleLowerCase("de");
+  if (!term) return true;
+  const history = (update.history || []).map((entry) => [
+    entry.installedVersion,
+    entry.latestVersion,
+    entry.skippedVersion,
+    entry.state,
+  ].join(" ")).join(" ");
+  const haystack = [
+    update.title,
+    update.entityId,
+    update.source,
+    update.platform,
+    update.installedVersion,
+    update.latestVersion,
+    update.releaseSummary,
+    history,
+  ].join(" ").toLocaleLowerCase("de");
+  return haystack.includes(term);
+}
+
+function renderUpdateHistory(update) {
+  const details = document.createElement("details");
+  details.className = "update-history";
+  const entries = update.history || [];
+  details.innerHTML = `<summary>Versionshistorie (${entries.length || 1})</summary>`;
+  if (!entries.length) {
+    const row = document.createElement("div");
+    row.className = "update-history-row";
+    row.innerHTML = `<strong>${escapeHtml(update.installedVersion || "unbekannt")} → ${escapeHtml(update.latestVersion || "unbekannt")}</strong><span>Aktueller Stand</span>`;
+    details.append(row);
+    return details;
+  }
+  details.append(...entries.map((entry) => {
+    const row = document.createElement("div");
+    row.className = "update-history-row";
+    const seen = entry.observedAt === entry.lastSeenAt
+      ? dateTimeLabel(entry.observedAt)
+      : `${dateTimeLabel(entry.observedAt)} bis ${dateTimeLabel(entry.lastSeenAt)}`;
+    row.innerHTML = `<strong>${escapeHtml(entry.installedVersion || "–")} → ${escapeHtml(entry.latestVersion || "–")}</strong><span>${escapeHtml(seen)} · ${escapeHtml(entry.state || "unknown")}</span>`;
+    return row;
+  }));
+  return details;
+}
+
+function renderUpdateItem(update) {
+  const item = document.createElement("article");
+  item.className = `update-item ${update.status || "unknown"}`;
+  item.innerHTML = `
+    <div class="update-header">
+      <div class="update-title">
+        <strong>${escapeHtml(update.title || update.entityId)}</strong>
+        <small>${escapeHtml(update.entityId)} · ${escapeHtml(update.source || update.kindLabel || "")}</small>
+      </div>
+      <span class="update-status ${escapeHtml(update.status || "unknown")}">${escapeHtml(updateStatusLabel(update))}</span>
+    </div>
+    <div class="update-version-flow">
+      <div class="update-version-box"><span>Installiert</span><strong>${escapeHtml(update.installedVersion || "–")}</strong></div>
+      <span class="update-version-arrow">→</span>
+      <div class="update-version-box"><span>Verfügbar</span><strong>${escapeHtml(update.latestVersion || "–")}</strong></div>
+    </div>
+    <div class="update-risk ${escapeHtml(update.risk?.level || "low")}">Risiko: <strong>${escapeHtml(update.risk?.label || "Niedrig")}</strong> · ${escapeHtml(update.risk?.reason || "Keine Auffälligkeit.")}</div>
+    ${update.releaseSummary ? `<p class="update-summary">${escapeHtml(update.releaseSummary)}</p>` : ""}
+  `;
+  item.append(renderUpdateHistory(update));
+  const actions = document.createElement("div");
+  actions.className = "update-actions";
+  const check = document.createElement("button");
+  check.type = "button";
+  check.className = "dependency-action dashboard-action";
+  check.textContent = "Check";
+  check.addEventListener("click", () => runUpdatePrecheck(update));
+  actions.append(check);
+  const plan = document.createElement("button");
+  plan.type = "button";
+  plan.className = "dependency-action dashboard-action";
+  plan.textContent = "Planen";
+  plan.disabled = !update.hasUpdate;
+  plan.addEventListener("click", () => scheduleUpdate(update));
+  actions.append(plan);
+  if (update.releaseUrl) {
+    const release = document.createElement("button");
+    release.type = "button";
+    release.className = "dependency-action dashboard-action";
+    release.textContent = "Release";
+    release.addEventListener("click", () => window.open(update.releaseUrl, "_blank", "noopener"));
+    actions.append(release);
+  }
+  const install = document.createElement("button");
+  install.type = "button";
+  install.className = "dependency-action dashboard-action";
+  install.textContent = "Updaten";
+  install.disabled = !update.canInstall;
+  install.addEventListener("click", () => installUpdate(update));
+  actions.append(install);
+  item.append(actions);
+  return item;
+}
+
+function renderUpdateList(target, updates, emptyMessage) {
+  const filtered = (updates || []).filter(updateMatchesFilter);
+  target.replaceChildren(...(filtered.length ? filtered.map(renderUpdateItem) : [emptyBlock(emptyMessage)]));
+}
+
+function renderUpdatePrecheck(result) {
+  if (!result) {
+    elements["updates-precheck-summary"].textContent = "Wähle in einer Karte „Check“. ";
+    elements["updates-precheck-list"].replaceChildren(emptyBlock("Noch kein Pre-Update-Check ausgeführt."));
+    return;
+  }
+  elements["updates-precheck-summary"].textContent = `${result.title || result.entityId || "Update"} · ${result.errors || 0} Fehler · ${result.warnings || 0} Warnungen`;
+  elements["updates-precheck-list"].replaceChildren(...((result.checks || []).length ? result.checks.map((check) => {
+    const item = document.createElement("div");
+    item.className = `dashboard-finding ${check.status === "error" ? "error" : check.status === "warning" ? "warning" : "tip"}`;
+    item.innerHTML = `<span class="finding-dot"></span><div><strong>${escapeHtml(check.title || "Check")}</strong><small>${escapeHtml(check.message || "")}</small></div>`;
+    return item;
+  }) : [emptyBlock("Keine Check-Details.")]));
+}
+
+function renderUpdatePlan(plan) {
+  const jobs = plan?.jobs || [];
+  elements["updates-plan-list"].replaceChildren(...(jobs.length ? jobs.map((job) => {
+    const item = document.createElement("div");
+    item.className = `dashboard-finding ${job.status === "failed" ? "error" : job.status === "pending" ? "warning" : "tip"}`;
+    item.innerHTML = `<span class="finding-dot"></span><div><strong>${escapeHtml(job.title || job.entityId)}</strong><small>${escapeHtml(dateTimeLabel(job.runAt))} · ${escapeHtml(job.status || "pending")}${job.targetVersion ? ` · ${escapeHtml(job.targetVersion)}` : ""}</small><small>${escapeHtml(job.message || (job.backup ? "Snapshot vor Update aktiv" : "Ohne Snapshot"))}</small></div>`;
+    if (job.status === "pending") {
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "dependency-action dashboard-action";
+      cancel.textContent = "Entfernen";
+      cancel.addEventListener("click", () => cancelScheduledUpdate(job));
+      item.append(cancel);
+    }
+    return item;
+  }) : [emptyBlock("Keine Updates geplant.")]));
+}
+
+function renderUpdateRollback(rollback) {
+  const rows = [];
+  if (rollback?.latestSession) rows.push(["Letzte Session", `${rollback.latestSession.title || rollback.latestSession.entityId} · ${rollback.latestSession.status}`]);
+  if (rollback?.latestSnapshot) rows.push(["Letzter Snapshot", `${rollback.latestSnapshot.id} · ${dateTimeLabel(rollback.latestSnapshot.created)}`]);
+  if (rollback?.latestFileBackup) rows.push(["Letztes Datei-Backup", `${rollback.latestFileBackup.id} · ${dateTimeLabel(rollback.latestFileBackup.created)}`]);
+  if (rollback?.latestDatabaseBackup) rows.push(["Letztes DB-Backup", `${rollback.latestDatabaseBackup.id} · ${dateTimeLabel(rollback.latestDatabaseBackup.created)}`]);
+  elements["updates-rollback-summary"].textContent = rollback?.latestSnapshot
+    ? `Snapshot ${rollback.latestSnapshot.id} verfügbar.`
+    : "Kein Snapshot gefunden; Backup-Center prüfen.";
+  elements["updates-rollback-list"].replaceChildren(...(rows.length ? rows.map(([title, message]) => {
+    const item = document.createElement("div");
+    item.className = "dashboard-finding tip";
+    item.innerHTML = `<span class="finding-dot"></span><div><strong>${escapeHtml(title)}</strong><small>${escapeHtml(message)}</small></div>`;
+    return item;
+  }) : [emptyBlock("Noch keine Rollback-Daten verfügbar.")]));
+}
+
+function renderUpdateSessions(sessions) {
+  const entries = sessions?.sessions || [];
+  elements["updates-session-list"].replaceChildren(...(entries.length ? entries.slice(0, 20).map((session) => {
+    const item = document.createElement("div");
+    item.className = `dashboard-finding ${session.status === "failed" || session.status === "blocked" ? "error" : session.status === "started" || session.status === "running" ? "warning" : "tip"}`;
+    item.innerHTML = `<span class="finding-dot"></span><div><strong>${escapeHtml(session.title || session.entityId)}</strong><small>${escapeHtml(session.status || "unknown")} · ${escapeHtml(session.targetVersion || "Ziel unbekannt")} · ${escapeHtml(session.source || "manual")}</small><small>${escapeHtml(dateTimeLabel(session.startedAt))} · ${escapeHtml(session.message || "")}</small></div>`;
+    return item;
+  }) : [emptyBlock("Noch keine Update-Aktionen protokolliert.")]));
+}
+
+function renderUpdates(result) {
+  state.updates = result;
+  const summary = result.summary || {};
+  elements["updates-summary"].textContent = result.available
+    ? `${summary.available || 0} offene Updates · ${summary.total || 0} Update-Entitäten`
+    : result.message || "Home-Assistant-Updates sind nicht verfügbar.";
+  elements["updates-badge"].textContent = result.available ? `${summary.available || 0} offen` : "Offline";
+  elements["updates-badge"].classList.toggle("stale", Boolean(summary.available));
+  elements["updates-badge"].classList.toggle("fresh", result.available && !summary.available);
+  const stats = [
+    [summary.available || 0, "Offen"],
+    [summary.apps || 0, "Apps/Add-ons"],
+    [summary.appUpdates || 0, "App-Updates"],
+    [summary.hacs || 0, "HACS"],
+    [summary.hacsUpdates || 0, "HACS-Updates"],
+  ];
+  elements["updates-stats"].innerHTML = stats.map(([value, label]) => `<div class="quality-stat"><strong>${escapeHtml(String(value))}</strong><span>${escapeHtml(label)}</span></div>`).join("");
+  renderUpdateList(elements["updates-app-list"], result.apps, "Keine Apps oder Add-ons gefunden.");
+  renderUpdateList(elements["updates-hacs-list"], result.hacs, "Keine HACS-Integrationen gefunden.");
+  renderUpdatePlan(result.plan);
+  renderUpdateRollback(result.rollback);
+  renderUpdateSessions(result.sessions);
+}
+
+async function loadUpdates() {
+  elements["updates-summary"].textContent = "Updates werden geladen …";
+  const result = await api("api/updates");
+  renderUpdates(result);
+  return result;
+}
+
+async function runUpdatePrecheck(update) {
+  elements["updates-precheck-summary"].textContent = "Pre-Update-Check läuft …";
+  try {
+    const result = await api(`api/updates/precheck?entityId=${encodeURIComponent(update.entityId)}`);
+    renderUpdatePrecheck(result);
+  } catch (error) { toast(error.message, "error"); }
+}
+
+function defaultPlanDateTime() {
+  const date = new Date(Date.now() + 60 * 60 * 1000);
+  date.setMinutes(0, 0, 0);
+  const offset = date.getTimezoneOffset();
+  return new Date(date.getTime() - offset * 60 * 1000).toISOString().slice(0, 16);
+}
+
+async function scheduleUpdate(update) {
+  if (!update?.hasUpdate) return;
+  if (!elements["updates-plan-at"].value) elements["updates-plan-at"].value = defaultPlanDateTime();
+  const raw = elements["updates-plan-at"].value;
+  const runAt = new Date(raw);
+  if (Number.isNaN(runAt.getTime())) {
+    toast("Wähle zuerst einen gültigen Zeitpunkt.", "error");
+    return;
+  }
+  try {
+    const result = await api("api/updates/plan", {
+      method: "POST",
+      body: JSON.stringify({
+        entityId: update.entityId,
+        runAt: runAt.toISOString(),
+        backup: elements["updates-plan-backup"].checked,
+      }),
+    });
+    renderUpdatePlan(result.plan);
+    toast(result.message, "success");
+  } catch (error) { toast(error.message, "error"); }
+}
+
+async function cancelScheduledUpdate(job) {
+  if (!confirm(`${job.title || job.entityId} aus der Update-Planung entfernen?`)) return;
+  try {
+    const result = await api("api/updates/plan", {
+      method: "DELETE",
+      body: JSON.stringify({ id: job.id }),
+    });
+    renderUpdatePlan(result.plan);
+    toast(result.message, "success");
+  } catch (error) { toast(error.message, "error"); }
+}
+
+async function installUpdate(update) {
+  if (!update?.canInstall) return;
+  const label = update.latestVersion ? `${update.title} auf ${update.latestVersion}` : update.title;
+  if (!confirm(`${label} aktualisieren?`)) return;
+  try {
+    const result = await api("api/updates/install", {
+      method: "POST",
+      body: JSON.stringify({ entityId: update.entityId, backup: elements["updates-plan-backup"].checked }),
+    });
+    if (result.precheck) renderUpdatePrecheck(result.precheck);
+    toast(result.message, "success");
+    await loadUpdates();
+  } catch (error) {
+    if (error.details?.precheck) renderUpdatePrecheck(error.details.precheck);
+    toast(error.message, "error");
+  }
+}
+
+async function openUpdatesPage() {
+  setAppRoute("updates");
+  closePages();
+  elements["updates-page"].classList.remove("hidden");
+  elements["updates-button"].classList.add("active");
+  updateSidebarToolSummary();
+  if (!elements["updates-plan-at"].value) elements["updates-plan-at"].value = defaultPlanDateTime();
+  try { await loadUpdates(); } catch (error) { toast(error.message, "error"); }
 }
 
 async function openPreflightPage() {
@@ -4723,6 +5060,14 @@ elements["maintenance-close"].addEventListener("click", openScriptManager);
 elements["maintenance-refresh"].addEventListener("click", () => loadMaintenance({ forceHistory: true }).catch((error) => toast(error.message, "error")));
 elements["maintenance-run"].addEventListener("click", runMaintenance);
 elements["maintenance-open-settings"].addEventListener("click", openSettingsPage);
+elements["maintenance-report-generate"].addEventListener("click", generateMaintenanceReport);
+elements["updates-button"].addEventListener("click", openUpdatesPage);
+elements["updates-close"].addEventListener("click", openScriptManager);
+elements["updates-refresh"].addEventListener("click", () => loadUpdates().catch((error) => toast(error.message, "error")));
+elements["updates-filter"].addEventListener("input", () => {
+  state.updatesFilter = elements["updates-filter"].value;
+  if (state.updates) renderUpdates(state.updates);
+});
 elements["review-button"].addEventListener("click", openReviewPage);
 elements["review-close"].addEventListener("click", openScriptManager);
 elements["review-add-current"].addEventListener("click", addCurrentToReview);
@@ -5033,6 +5378,7 @@ window.addEventListener("beforeunload", (event) => {
 const routeHandlers = {
   dashboard: openDashboard,
   maintenance: openMaintenancePage,
+  updates: openUpdatesPage,
   editor: openScriptManager,
   files: openFileBrowser,
   review: openReviewPage,

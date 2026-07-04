@@ -161,6 +161,25 @@ def create_handler(backend: Any) -> type[BaseHTTPRequestHandler]:
                     self.send_json(HTTPStatus.OK, backend.maintenance_status())
                 elif path == "/api/maintenance/history":
                     self.send_json(HTTPStatus.OK, backend.maintenance_history())
+                elif path == "/api/maintenance/cockpit":
+                    self.send_json(HTTPStatus.OK, backend.maintenance_cockpit())
+                elif path == "/api/maintenance/report":
+                    self.send_json(HTTPStatus.OK, backend.maintenance_report())
+                elif path == "/api/updates":
+                    self.send_json(HTTPStatus.OK, backend.update_overview())
+                elif path == "/api/updates/plan":
+                    self.send_json(HTTPStatus.OK, backend.update_plan())
+                elif path == "/api/updates/sessions":
+                    self.send_json(HTTPStatus.OK, backend.update_sessions())
+                elif path == "/api/updates/precheck":
+                    self.send_json(HTTPStatus.OK, backend.pre_update_check(query.get("entityId", [""])[0]))
+                elif path == "/api/updates/rollback":
+                    self.send_json(
+                        HTTPStatus.OK,
+                        backend.update_rollback_guidance(query.get("entityId", [""])[0]),
+                    )
+                elif path == "/api/repairs":
+                    self.send_json(HTTPStatus.OK, backend.repair_issues())
                 elif path == "/api/entity-health":
                     self.send_json(HTTPStatus.OK, backend.entity_health())
                 elif path == "/api/database":
@@ -492,6 +511,10 @@ def create_handler(backend: Any) -> type[BaseHTTPRequestHandler]:
                 elif path == "/api/reload":
                     backend.home_assistant_request("services/script/reload", method="POST")
                     self.send_json(HTTPStatus.OK, {"message": "Skripte wurden neu geladen."})
+                elif path == "/api/updates/install":
+                    self.send_json(HTTPStatus.OK, backend.install_update(body))
+                elif path == "/api/updates/plan":
+                    self.send_json(HTTPStatus.CREATED, backend.schedule_update(body))
                 elif path == "/api/ha-object/run":
                     self.send_json(HTTPStatus.OK, backend.run_home_assistant_object(body))
                 else:
@@ -552,6 +575,10 @@ def create_handler(backend: Any) -> type[BaseHTTPRequestHandler]:
                 if path == "/api/dashboard/finding":
                     body = self.read_json()
                     self.send_json(HTTPStatus.OK, backend.restore_dashboard_finding_state(body))
+                    return
+                if path == "/api/updates/plan":
+                    body = self.read_json()
+                    self.send_json(HTTPStatus.OK, backend.cancel_scheduled_update(body.get("id", "")))
                     return
                 if path != "/api/file":
                     raise ApiError(HTTPStatus.NOT_FOUND, "Unbekannter Endpunkt.")
