@@ -18,6 +18,11 @@
         </div>
       </div>
       <div class="topbar-actions" aria-label="Dateiaktionen">
+        <select id="client-language" aria-label="Sprache" title="Sprache">
+          <option value="auto">Automatisch</option>
+          <option value="de">Deutsch</option>
+          <option value="en">English (preview)</option>
+        </select>
         <button class="button secondary" id="open-files-button" type="button">
           <span>Dateien öffnen</span><span class="mobile-label">Dateien</span>
         </button>
@@ -36,6 +41,7 @@
         </div>
         <section class="sidebar-section sidebar-tools" id="sidebar-tools">
           <div class="sidebar-tools-summary"><span>Navigation</span><span class="section-summary" id="sidebar-tools-current">Dashboard</span></div>
+          <p id="english-preview" hidden>Die englische Oberfläche ist in Arbeit. Einige dynamische Meldungen sind noch auf Deutsch.</p>
           <div class="sidebar-tool-groups">
             <section class="tool-group" aria-labelledby="tool-group-overview">
               <h2 class="tool-group-title" id="tool-group-overview">Übersicht</h2>
@@ -1584,6 +1590,7 @@
     </section>
 
     <div class="toast-region" id="toast-region" aria-live="polite"></div>
+    <script src="static/i18n.js"></script>
     <script src="static/app.js"></script>
   </body>
 </html>
