@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import os
 import re
 import urllib.parse
 from http import HTTPStatus
@@ -21,6 +22,16 @@ def create_handler(backend: Any) -> type[BaseHTTPRequestHandler]:
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "HaMaintenanceHub/1.10.0"
+
+        def parse_request(self) -> bool:
+            """Only trust Supervisor ingress in the packaged app."""
+            if not super().parse_request():
+                return False
+            if os.environ.get("HA_INGRESS_ONLY") == "1" or os.environ.get("SUPERVISOR_TOKEN"):
+                if self.client_address[0] != "172.30.32.2":
+                    self.send_error(HTTPStatus.FORBIDDEN, "Supervisor ingress required")
+                    return False
+            return True
 
         def log_message(self, format_string: str, *args: Any) -> None:
             print(f"{self.address_string()} - {format_string % args}", flush=True)
@@ -593,8 +604,8 @@ def create_handler(backend: Any) -> type[BaseHTTPRequestHandler]:
 
         def serve_index(self) -> None:
             template = (backend.STATIC_ROOT / "index.html").read_text(encoding="utf-8")
-            ingress = self.headers.get("X-Ingress-Path", "").rstrip("/")
-            if not ingress.startswith("/") or not re.fullmatch(r"/[A-Za-z0-9_./-]*", ingress):
+            ingress = (self.headers.get("X-Forwarded-Prefix") or self.headers.get("X-Ingress-Path", "")).rstrip("/")
+            if not re.fullmatch(r"/[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*", ingress):
                 ingress = ""
             html = template.replace("__BASE_PATH__", f"{ingress}/")
             self.send_bytes(HTTPStatus.OK, html.encode("utf-8"), "text/html; charset=utf-8")

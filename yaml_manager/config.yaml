@@ -1,11 +1,12 @@
 name: HA Maintenance Hub
 version: "1.10.0"
 slug: yaml_script_manager
-description: Health, Wartung und YAML-Konfiguration für Home Assistant
-url: https://github.com/tonybruser/ha-app-yaml-manager
+description: Health checks, maintenance and YAML configuration for Home Assistant
+url: https://github.com/404GamerNotFound/ha-app-yaml-manager
 arch:
   - aarch64
   - amd64
+init: false
 startup: application
 boot: auto
 ingress: true

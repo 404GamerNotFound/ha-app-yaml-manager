@@ -19,7 +19,8 @@ COPY static ./static
 
 RUN chmod 0755 /app/git_askpass.py
 
-ENV PYTHONUNBUFFERED=1 \
+ENV HA_INGRESS_ONLY=1 \
+    PYTHONUNBUFFERED=1 \
     PORT=8099 \
     PACKAGES_PATH=/homeassistant/packages \
     DATA_PATH=/data

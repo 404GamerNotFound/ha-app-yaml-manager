@@ -1,5 +1,8 @@
 "use strict";
 
+const UI_LANGUAGE = document.documentElement.lang;
+const uiText = (message) => MaintenanceI18n.translate(message, UI_LANGUAGE);
+
 const DEFAULT_CATEGORY = "Ohne Kategorie";
 const NEW_CATEGORY = "+ Neue Kategorie";
 const NEW_TEMPLATE = (scriptId) => `script:
@@ -188,7 +191,7 @@ const sidebarToolLabels = {
 
 function updateSidebarToolSummary() {
   const activeId = Object.keys(sidebarToolLabels).find((id) => elements[id]?.classList.contains("active"));
-  elements["sidebar-tools-current"].textContent = activeId ? sidebarToolLabels[activeId] : "Dateieditor";
+  elements["sidebar-tools-current"].textContent = uiText(activeId ? sidebarToolLabels[activeId] : "Dateieditor");
   elements["sidebar-tools"].classList.toggle("has-active-tool", Boolean(activeId));
 }
 
@@ -323,7 +326,7 @@ function renderYamlOutline() {
   if (!outline.length) {
     const empty = document.createElement("div");
     empty.className = "dependency-empty";
-    empty.textContent = "Keine anspringbaren YAML-Blöcke gefunden.";
+    empty.textContent = uiText("Keine anspringbaren YAML-Blöcke gefunden.");
     elements["outline-list"].replaceChildren(empty);
     return;
   }
@@ -396,14 +399,14 @@ function bytesLabel(value) {
 
 function timeLabel(timestamp) {
   if (!timestamp) return "Noch nicht geladen";
-  return new Date(timestamp).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  return new Date(timestamp).toLocaleTimeString(UI_LANGUAGE, { hour: "2-digit", minute: "2-digit" });
 }
 
 function dateTimeLabel(value) {
   if (!value) return "Noch nicht vorhanden";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return String(value);
-  return date.toLocaleString("de-DE", {
+  return date.toLocaleString(UI_LANGUAGE, {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -648,7 +651,7 @@ function saveCurrentFileFilter() {
   persistFileSavedFilters();
   renderSavedFileFilters();
   elements["file-saved-filters"].value = filter.name;
-  toast("Filter gespeichert", "success");
+  toast(uiText("Filter gespeichert"), "success");
 }
 
 function applySavedFileFilter(name) {
@@ -739,7 +742,7 @@ function renderFiles() {
   if (!files.length) {
     const empty = document.createElement("div");
     empty.className = "list-empty";
-    empty.textContent = "Keine passenden YAML-Dateien";
+    empty.textContent = uiText("Keine passenden YAML-Dateien");
     elements["file-list"].replaceChildren(empty);
     return;
   }
@@ -759,7 +762,7 @@ function renderFiles() {
     const button = document.createElement("button");
     button.className = `file-item${state.selected?.path === file.path ? " active" : ""}`;
     const tags = file.tags.length ? `<span class="file-tag-line">${escapeHtml(file.tags.map((tag) => `#${tag}`).join(" "))}</span>` : "";
-    const modified = file.modified ? new Date(file.modified * 1000).toLocaleDateString("de-DE") : "";
+    const modified = file.modified ? new Date(file.modified * 1000).toLocaleDateString(UI_LANGUAGE) : "";
     const meta = modified ? `<span>${escapeHtml(file.category)} · ${escapeHtml(modified)}</span>` : `<span>${escapeHtml(file.category)}</span>`;
     button.innerHTML = `<span class="file-icon">YML</span><span class="file-label"><strong>${escapeHtml(file.name)}</strong><span>${escapeHtml(file.path)}</span>${meta}${tags}</span>`;
     button.title = file.path;
@@ -940,7 +943,7 @@ async function openConfigurationEditor() {
 }
 
 function closeConfigurationEditor() {
-  if (state.configurationDirty && !confirm("Ungespeicherte Änderungen an configuration.yaml verwerfen?")) return;
+  if (state.configurationDirty && !confirm(uiText("Ungespeicherte Änderungen an configuration.yaml verwerfen?"))) return;
   if (state.configurationDirty) {
     elements["configuration-editor"].value = state.configurationOriginal;
     state.configurationDirty = false;
@@ -977,7 +980,7 @@ function jumpToConfigurationError() {
 function scheduleConfigurationValidation() {
   clearTimeout(configurationValidationTimer);
   elements["configuration-validation"].className = "validation-status neutral";
-  elements["configuration-validation"].textContent = "Prüfe …";
+  elements["configuration-validation"].textContent = uiText("Prüfe …");
   configurationValidationTimer = setTimeout(async () => {
     try {
       const result = await api("api/validate", {
@@ -1193,7 +1196,7 @@ async function selectHistoryEntry(entry, button) {
       result,
       elements["diff-changed-only"].checked,
     );
-    if (result.truncated) toast("Der Diff wurde nach 1.200 Zeilen gekürzt.");
+    if (result.truncated) toast(uiText("Der Diff wurde nach 1.200 Zeilen gekürzt."));
   } catch (error) { toast(error.message, "error"); }
 }
 
@@ -1206,11 +1209,11 @@ function renderHistory(history) {
   elements["history-summary"].textContent = `${history.entries.length} gespeicherte Versionen`;
   elements["diff-view"].classList.add("hidden");
   elements["diff-placeholder"].classList.remove("hidden");
-  elements["diff-placeholder"].textContent = "Wähle links eine Version für den Vergleich.";
+  elements["diff-placeholder"].textContent = uiText("Wähle links eine Version für den Vergleich.");
   if (!history.entries.length) {
     const empty = document.createElement("div");
     empty.className = "history-empty";
-    empty.textContent = "Noch keine Sicherungen für diese Datei.";
+    empty.textContent = uiText("Noch keine Sicherungen für diese Datei.");
     elements["history-list"].replaceChildren(empty);
     return;
   }
@@ -1239,7 +1242,7 @@ async function openHistory(scope) {
 async function restoreSelectedBackup() {
   if (!state.history.selectedId) return;
   if ((state.history.scope === "configuration" && state.configurationDirty) || (state.history.scope === "package" && state.dirty)) {
-    toast("Speichere oder verwirf zuerst die aktuellen Änderungen.", "error");
+    toast(uiText("Speichere oder verwirf zuerst die aktuellen Änderungen."), "error");
     return;
   }
   if (!confirm(`Backup ${state.history.selectedId} wirklich wiederherstellen? Die aktuelle Fassung wird zuvor gesichert.`)) return;
@@ -1287,7 +1290,7 @@ function renderGitDiff(result) {
     result,
     elements["git-diff-changed-only"].checked,
   );
-  if (result.truncated) toast("Der Git-Diff wurde nach 1.200 Zeilen gekürzt.");
+  if (result.truncated) toast(uiText("Der Git-Diff wurde nach 1.200 Zeilen gekürzt."));
 }
 
 async function selectGitHistoryEntry(entry, button) {
@@ -1311,7 +1314,7 @@ function renderGitHistory(history) {
   elements["git-history-restore"].disabled = true;
   elements["git-diff-view"].classList.add("hidden");
   elements["git-diff-placeholder"].classList.remove("hidden");
-  elements["git-diff-placeholder"].textContent = "Wähle links einen Commit für den Vergleich.";
+  elements["git-diff-placeholder"].textContent = uiText("Wähle links einen Commit für den Vergleich.");
   elements["git-history-summary"].textContent = history.available
     ? `${history.entries.length} Git-Commits`
     : history.message || "Git ist nicht verfügbar.";
@@ -1348,7 +1351,7 @@ async function openGitHistory(scope) {
 async function restoreSelectedGitCommit() {
   if (!state.gitHistory.selectedCommit) return;
   if ((state.gitHistory.scope === "configuration" && state.configurationDirty) || (state.gitHistory.scope === "package" && state.dirty)) {
-    toast("Speichere oder verwirf zuerst die aktuellen Änderungen.", "error");
+    toast(uiText("Speichere oder verwirf zuerst die aktuellen Änderungen."), "error");
     return;
   }
   const shortCommit = state.gitHistory.selectedCommit.slice(0, 8);
@@ -1395,7 +1398,7 @@ function renderPackageConflicts(result) {
   if (!result.findings.length) {
     const empty = document.createElement("div");
     empty.className = "history-empty";
-    empty.textContent = "Keine Konflikte nach den geprüften Package-Merge-Regeln gefunden.";
+    empty.textContent = uiText("Keine Konflikte nach den geprüften Package-Merge-Regeln gefunden.");
     elements["conflict-list"].replaceChildren(empty);
     return;
   }
@@ -1465,7 +1468,7 @@ async function restoreDashboardFinding(finding) {
     method: "DELETE",
     body: JSON.stringify({ key: finding.key }),
   });
-  toast("Hinweis wird wieder angezeigt.", "success");
+  toast(uiText("Hinweis wird wieder angezeigt."), "success");
   await loadDashboard({ force: true });
 }
 
@@ -1564,9 +1567,9 @@ function reviewRequestBody() {
 function renderReviewBundle() {
   state.reviewPreview = null;
   elements["review-apply"].disabled = true;
-  elements["review-diff"].textContent = "Noch keine Vorschau erstellt.";
+  elements["review-diff"].textContent = uiText("Noch keine Vorschau erstellt.");
   if (!state.reviewChanges.length) {
-    elements["review-summary"].textContent = "Noch keine Änderung im Paket.";
+    elements["review-summary"].textContent = uiText("Noch keine Änderung im Paket.");
     elements["review-list"].replaceChildren(emptyBlock("Aktuelle Datei vormerken, um ein Review-Paket zu starten."));
     return;
   }
@@ -1578,7 +1581,7 @@ function renderReviewBundle() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "dependency-action dashboard-action";
-    button.textContent = "Entfernen";
+    button.textContent = uiText("Entfernen");
     button.addEventListener("click", () => {
       state.reviewChanges.splice(index, 1);
       renderReviewBundle();
@@ -1590,7 +1593,7 @@ function renderReviewBundle() {
 
 function addCurrentToReview() {
   if (!state.selected) {
-    toast("Keine Package-Datei geöffnet.", "error");
+    toast(uiText("Keine Package-Datei geöffnet."), "error");
     return;
   }
   const change = {
@@ -1632,7 +1635,7 @@ function renderReviewPreview(result) {
 
 async function previewReview() {
   if (!state.reviewChanges.length) {
-    toast("Das Änderungspaket ist leer.", "error");
+    toast(uiText("Das Änderungspaket ist leer."), "error");
     return;
   }
   elements["review-preview"].disabled = true;
@@ -1717,7 +1720,7 @@ function renderFindingList(target, findings, emptyMessage) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "dependency-action dashboard-action";
-      button.textContent = "Öffnen";
+      button.textContent = uiText("Öffnen");
       button.addEventListener("click", () => openManagedPath(finding.files[0], finding.line));
       item.append(button);
     }
@@ -1752,7 +1755,7 @@ async function saveLintRules() {
       body: JSON.stringify({ lintRules: lintRulesFromForm() }),
     });
     state.settings = settings;
-    toast("Lint-Regeln gespeichert.", "success");
+    toast(uiText("Lint-Regeln gespeichert."), "success");
     await loadLint();
   } catch (error) { toast(error.message, "error"); }
 }
@@ -1918,7 +1921,7 @@ async function loadBranches() {
 
 async function createBranch() {
   if (state.dirty || state.configurationDirty || state.resource.dirty) {
-    toast("Speichere zuerst alle geöffneten Änderungen.", "error");
+    toast(uiText("Speichere zuerst alle geöffneten Änderungen."), "error");
     return;
   }
   const branch = elements["branch-new-name"].value.trim();
@@ -1938,7 +1941,7 @@ async function createBranch() {
 
 async function switchBranch() {
   if (state.dirty || state.configurationDirty || state.resource.dirty) {
-    toast("Speichere zuerst alle geöffneten Änderungen.", "error");
+    toast(uiText("Speichere zuerst alle geöffneten Änderungen."), "error");
     return;
   }
   const branch = elements["branch-select"].value;
@@ -1974,7 +1977,7 @@ async function compareBranch() {
 
 async function mergeBranch() {
   if (state.dirty || state.configurationDirty || state.resource.dirty) {
-    toast("Speichere zuerst alle geöffneten Änderungen.", "error");
+    toast(uiText("Speichere zuerst alle geöffneten Änderungen."), "error");
     return;
   }
   const preview = state.branchPreview;
@@ -2013,14 +2016,14 @@ async function saveRemoteConfiguration() {
       }),
     });
     renderRemoteStatus(remote);
-    toast("Git Remote gespeichert", "success");
+    toast(uiText("Git Remote gespeichert"), "success");
   } catch (error) { toast(error.message, "error"); }
   finally { elements["remote-save"].disabled = false; }
 }
 
 async function synchronizeRemote(action) {
   if (state.dirty || state.configurationDirty) {
-    toast("Speichere oder verwirf zuerst die offenen Änderungen.", "error");
+    toast(uiText("Speichere oder verwirf zuerst die offenen Änderungen."), "error");
     return;
   }
   const descriptions = {
@@ -2042,7 +2045,7 @@ async function synchronizeRemote(action) {
           .join("\n");
         const message = `Die Sicherheitsprüfung meldet ${warning.count} kritische Hinweise vor dem Git-Push.\n\n${examples}\n\nTrotzdem fortfahren?`;
         if (!confirm(message)) {
-          toast("Git-Aktion wegen Sicherheitsprüfung abgebrochen.", "error");
+          toast(uiText("Git-Aktion wegen Sicherheitsprüfung abgebrochen."), "error");
           return;
         }
       }
@@ -2075,11 +2078,11 @@ async function synchronizeRemote(action) {
 }
 
 async function removeRemoteConfiguration() {
-  if (!confirm("Git Remote und das gespeicherte Token aus der App entfernen? Das lokale Repository bleibt erhalten.")) return;
+  if (!confirm(uiText("Git Remote und das gespeicherte Token aus der App entfernen? Das lokale Repository bleibt erhalten."))) return;
   try {
     const result = await api("api/git/remote", { method: "DELETE", body: "{}" });
     renderRemoteStatus(result);
-    toast("Git Remote entfernt", "success");
+    toast(uiText("Git Remote entfernt"), "success");
   } catch (error) { toast(error.message, "error"); }
 }
 
@@ -2144,7 +2147,7 @@ async function saveSettings() {
     applySettings(settings);
     fillSettings(settings);
     await loadDashboard({ force: true });
-    toast("Einstellungen gespeichert", "success");
+    toast(uiText("Einstellungen gespeichert"), "success");
   } catch (error) { toast(error.message, "error"); }
   finally { elements["settings-save"].disabled = false; }
 }
@@ -2164,7 +2167,7 @@ function resetImportPreview() {
   state.importPreview = null;
   elements["import-apply"].disabled = true;
   elements["import-summary"].className = "import-summary";
-  elements["import-summary"].textContent = "Noch kein Archiv geprüft.";
+  elements["import-summary"].textContent = uiText("Noch kein Archiv geprüft.");
   elements["import-preview-list"].replaceChildren();
 }
 
@@ -2182,7 +2185,7 @@ function openTransferPage() {
 function startPackageExport() {
   const scope = elements["export-scope"].value;
   if (scope === "file" && !state.selected) {
-    toast("Öffne zuerst eine Package-Datei.", "error");
+    toast(uiText("Öffne zuerst eine Package-Datei."), "error");
     return;
   }
   const params = new URLSearchParams({
@@ -2231,7 +2234,7 @@ function renderImportPreview(result) {
 async function previewPackageImport() {
   const file = elements["import-file"].files[0];
   if (!file) {
-    toast("Wähle zuerst ein ZIP-Archiv.", "error");
+    toast(uiText("Wähle zuerst ein ZIP-Archiv."), "error");
     return;
   }
   const maxSize = (state.settings?.maxImportSizeMiB || 10) * 1024 * 1024;
@@ -2292,7 +2295,7 @@ function renderTrash(result) {
   if (!result.entries.length) {
     const empty = document.createElement("div");
     empty.className = "history-empty";
-    empty.textContent = "Keine gelöschten Dateien vorhanden.";
+    empty.textContent = uiText("Keine gelöschten Dateien vorhanden.");
     elements["trash-list"].replaceChildren(empty);
     return;
   }
@@ -2308,12 +2311,12 @@ function renderTrash(result) {
     const restore = document.createElement("button");
     restore.type = "button";
     restore.className = "button secondary";
-    restore.textContent = "Wiederherstellen";
+    restore.textContent = uiText("Wiederherstellen");
     restore.addEventListener("click", () => restoreTrashEntry(entry));
     const purge = document.createElement("button");
     purge.type = "button";
     purge.className = "button warning";
-    purge.textContent = "Löschen";
+    purge.textContent = uiText("Löschen");
     purge.addEventListener("click", () => purgeTrashEntry(entry));
     actions.append(restore, purge);
     item.append(details, stateLabel, actions);
@@ -2373,17 +2376,17 @@ async function purgeTrashEntry(entry) {
       body: JSON.stringify({ id: entry.id, path: entry.path }),
     });
     renderTrash(result);
-    toast("Papierkorb-Eintrag gelöscht", "success");
+    toast(uiText("Papierkorb-Eintrag gelöscht"), "success");
   } catch (error) { toast(error.message, "error"); }
 }
 
 async function purgeAllTrash() {
-  if (!state.trash?.count || !confirm("Papierkorb vollständig leeren? Diese Dateien können danach nicht über die App wiederhergestellt werden.")) return;
+  if (!state.trash?.count || !confirm(uiText("Papierkorb vollständig leeren? Diese Dateien können danach nicht über die App wiederhergestellt werden."))) return;
   try {
     const result = await api("api/trash", { method: "DELETE", body: "{}" });
     renderTrash(result);
     await loadDashboard({ force: true });
-    toast("Papierkorb geleert", "success");
+    toast(uiText("Papierkorb geleert"), "success");
   } catch (error) { toast(error.message, "error"); }
 }
 
@@ -2413,7 +2416,7 @@ function renderHaObjects() {
 
 async function loadHaObjects() {
   elements["objects-summary"].className = "import-summary";
-  elements["objects-summary"].textContent = "Home-Assistant-Objekte werden analysiert …";
+  elements["objects-summary"].textContent = uiText("Home-Assistant-Objekte werden analysiert …");
   state.haObjects = await api("api/ha-objects");
   renderHaObjects();
 }
@@ -2526,13 +2529,13 @@ function renderBlueprints() {
   if (!visible.length) {
     const empty = document.createElement("div");
     empty.className = "history-empty";
-    empty.textContent = "Keine Blueprints gefunden.";
+    empty.textContent = uiText("Keine Blueprints gefunden.");
     elements["blueprint-list"].replaceChildren(empty);
   }
 }
 
 async function loadBlueprints() {
-  elements["blueprints-summary"].textContent = "Blueprints werden geladen …";
+  elements["blueprints-summary"].textContent = uiText("Blueprints werden geladen …");
   state.blueprints = await api("api/blueprints");
   if (state.selectedBlueprint) {
     state.selectedBlueprint = state.blueprints.blueprints.find((item) => item.path === state.selectedBlueprint.path) || null;
@@ -2585,7 +2588,7 @@ async function importBlueprint() {
     elements["blueprint-import-content"].value = "";
     await loadBlueprints();
     selectBlueprint(blueprint);
-    toast("Blueprint importiert", "success");
+    toast(uiText("Blueprint importiert"), "success");
   } catch (error) { toast(error.message, "error"); }
 }
 
@@ -2602,7 +2605,7 @@ async function createBlueprintFromYaml() {
     });
     await loadBlueprints();
     selectBlueprint(blueprint);
-    toast("Blueprint erzeugt", "success");
+    toast(uiText("Blueprint erzeugt"), "success");
   } catch (error) { toast(error.message, "error"); }
 }
 
@@ -2739,7 +2742,7 @@ function renderSecurity(result) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "dependency-action dashboard-action";
-      button.textContent = "Öffnen";
+      button.textContent = uiText("Öffnen");
       button.addEventListener("click", () => openManagedPath(finding.files[0], finding.line));
       item.append(button);
     }
@@ -2837,7 +2840,7 @@ function renderSecrets(result) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "dependency-action dashboard-action";
-    button.textContent = "Löschen";
+    button.textContent = uiText("Löschen");
     button.addEventListener("click", () => deleteSecret(secret.name));
     item.append(button);
     return item;
@@ -2921,7 +2924,7 @@ function renderPreflight(result) {
 }
 
 async function loadPreflight() {
-  elements["preflight-summary"].textContent = "Preflight läuft …";
+  elements["preflight-summary"].textContent = uiText("Preflight läuft …");
   const result = await api("api/preflight");
   renderPreflight(result);
   return result;
@@ -3027,16 +3030,16 @@ async function loadMaintenanceCockpit() {
 }
 
 async function generateMaintenanceReport() {
-  elements["maintenance-report-summary"].textContent = "Bericht wird erzeugt …";
+  elements["maintenance-report-summary"].textContent = uiText("Bericht wird erzeugt …");
   try {
     const report = await api("api/maintenance/report");
     renderMaintenanceReport(report);
-    toast("Wartungsbericht erzeugt.", "success");
+    toast(uiText("Wartungsbericht erzeugt."), "success");
   } catch (error) { toast(error.message, "error"); }
 }
 
 async function loadMaintenance({ forceHistory = false } = {}) {
-  elements["maintenance-summary"].textContent = "Wartungsstatus wird geladen …";
+  elements["maintenance-summary"].textContent = uiText("Wartungsstatus wird geladen …");
   const status = await api("api/maintenance/status");
   let history = state.maintenanceHistory;
   if (forceHistory || !history) {
@@ -3051,14 +3054,14 @@ async function loadMaintenance({ forceHistory = false } = {}) {
 
 async function runMaintenance() {
   elements["maintenance-run"].disabled = true;
-  elements["maintenance-summary"].textContent = "Wartung läuft …";
+  elements["maintenance-summary"].textContent = uiText("Wartung läuft …");
   try {
     await api("api/maintenance/run", {
       method: "POST",
       body: JSON.stringify({ triggeredBy: "manual" }),
     });
     await loadMaintenance({ forceHistory: true });
-    toast("Wartungslauf gespeichert", "success");
+    toast(uiText("Wartungslauf gespeichert"), "success");
   } catch (error) {
     toast(error.message, "error");
   } finally {
@@ -3160,7 +3163,7 @@ function renderUpdateItem(update) {
   const plan = document.createElement("button");
   plan.type = "button";
   plan.className = "dependency-action dashboard-action";
-  plan.textContent = "Planen";
+  plan.textContent = uiText("Planen");
   plan.disabled = !update.hasUpdate;
   plan.addEventListener("click", () => scheduleUpdate(update));
   actions.append(plan);
@@ -3175,7 +3178,7 @@ function renderUpdateItem(update) {
   const install = document.createElement("button");
   install.type = "button";
   install.className = "dependency-action dashboard-action";
-  install.textContent = "Updaten";
+  install.textContent = uiText("Updaten");
   install.disabled = !update.canInstall;
   install.addEventListener("click", () => installUpdate(update));
   actions.append(install);
@@ -3213,7 +3216,7 @@ function renderUpdatePlan(plan) {
       const cancel = document.createElement("button");
       cancel.type = "button";
       cancel.className = "dependency-action dashboard-action";
-      cancel.textContent = "Entfernen";
+      cancel.textContent = uiText("Entfernen");
       cancel.addEventListener("click", () => cancelScheduledUpdate(job));
       item.append(cancel);
     }
@@ -3273,14 +3276,14 @@ function renderUpdates(result) {
 }
 
 async function loadUpdates() {
-  elements["updates-summary"].textContent = "Updates werden geladen …";
+  elements["updates-summary"].textContent = uiText("Updates werden geladen …");
   const result = await api("api/updates");
   renderUpdates(result);
   return result;
 }
 
 async function runUpdatePrecheck(update) {
-  elements["updates-precheck-summary"].textContent = "Pre-Update-Check läuft …";
+  elements["updates-precheck-summary"].textContent = uiText("Pre-Update-Check läuft …");
   try {
     const result = await api(`api/updates/precheck?entityId=${encodeURIComponent(update.entityId)}`);
     renderUpdatePrecheck(result);
@@ -3300,7 +3303,7 @@ async function scheduleUpdate(update) {
   const raw = elements["updates-plan-at"].value;
   const runAt = new Date(raw);
   if (Number.isNaN(runAt.getTime())) {
-    toast("Wähle zuerst einen gültigen Zeitpunkt.", "error");
+    toast(uiText("Wähle zuerst einen gültigen Zeitpunkt."), "error");
     return;
   }
   try {
@@ -3395,7 +3398,7 @@ function renderEntityHealth(result) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "dependency-action dashboard-action";
-      button.textContent = "Öffnen";
+      button.textContent = uiText("Öffnen");
       button.addEventListener("click", () => openManagedPath(uses[0].path, uses[0].line));
       item.append(button);
     }
@@ -3410,7 +3413,7 @@ async function loadEntityHealth({ force = false } = {}) {
     updateCacheIndicator("entityHealth");
     return cached;
   }
-  elements["entity-health-summary"].textContent = "Entity-Health wird geladen …";
+  elements["entity-health-summary"].textContent = uiText("Entity-Health wird geladen …");
   const result = await api("api/entity-health");
   setCachedResult("entityHealth", result);
   renderEntityHealth(result);
@@ -3580,7 +3583,7 @@ function renderDatabaseCompare(result) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "dependency-action dashboard-action";
-      button.textContent = "Öffnen";
+      button.textContent = uiText("Öffnen");
       button.addEventListener("click", () => openManagedPath(uses[0].path, uses[0].line));
       item.append(button);
     }
@@ -3701,7 +3704,7 @@ async function loadDatabase({ force = false } = {}) {
     return state.database;
   }
   elements["database-refresh"].disabled = true;
-  elements["database-summary"].textContent = "Datenbankanalyse wird geladen …";
+  elements["database-summary"].textContent = uiText("Datenbankanalyse wird geladen …");
   try {
     const result = await api("api/database");
     state.databaseLoadedAt = Date.now();
@@ -3714,7 +3717,7 @@ async function loadDatabase({ force = false } = {}) {
 
 async function runDatabaseCheck() {
   elements["database-check"].disabled = true;
-  elements["database-check-summary"].textContent = "DB Check läuft …";
+  elements["database-check-summary"].textContent = uiText("DB Check läuft …");
   try {
     const health = await api("api/database/health");
     const current = state.database || {};
@@ -3730,7 +3733,7 @@ async function runDatabaseCheck() {
     state.databaseLoadedAt = Date.now();
     renderDatabase(merged);
     setDatabaseView("analysis");
-    toast("DB Check abgeschlossen.", health.summary?.quickCheckOk ? "success" : "warning");
+    toast(uiText("DB Check abgeschlossen."), health.summary?.quickCheckOk ? "success" : "warning");
     return health;
   } finally {
     elements["database-check"].disabled = false;
@@ -3739,7 +3742,7 @@ async function runDatabaseCheck() {
 
 function exportDatabaseAnalysis() {
   if (!state.database) {
-    toast("Bitte zuerst die Datenbankanalyse laden.", "error");
+    toast(uiText("Bitte zuerst die Datenbankanalyse laden."), "error");
     return;
   }
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -3747,7 +3750,7 @@ function exportDatabaseAnalysis() {
     exportedAt: new Date().toISOString(),
     database: state.database,
   });
-  toast("Datenbankanalyse exportiert.", "success");
+  toast(uiText("Datenbankanalyse exportiert."), "success");
 }
 
 async function openDatabasePage() {
@@ -3784,7 +3787,7 @@ function renderDatabaseQueryResult(result) {
 
 async function runDatabaseQuery() {
   elements["database-query-run"].disabled = true;
-  elements["database-query-summary"].textContent = "SQL läuft …";
+  elements["database-query-summary"].textContent = uiText("SQL läuft …");
   try {
     const result = await api("api/database/query", {
       method: "POST",
@@ -3828,7 +3831,7 @@ function backupItemElement(backup) {
     const preview = document.createElement("button");
     preview.type = "button";
     preview.className = "dependency-action dashboard-action";
-    preview.textContent = "Prüfen";
+    preview.textContent = uiText("Prüfen");
     preview.addEventListener("click", () => previewSnapshotRestore(backup.id));
     actions.append(preview);
   }
@@ -3917,7 +3920,7 @@ function renderBackups(result) {
 }
 
 async function loadBackups() {
-  elements["backups-summary"].textContent = "Backup-Center wird geladen …";
+  elements["backups-summary"].textContent = uiText("Backup-Center wird geladen …");
   const result = await api("api/backups/overview");
   renderBackups(result);
   return result;
@@ -4019,7 +4022,7 @@ function renderTraces(result) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "dependency-action";
-    button.textContent = "Testlauf";
+    button.textContent = uiText("Testlauf");
     button.addEventListener("click", () => runHaObjectTest(object, button));
     item.append(button);
     return item;
@@ -4039,7 +4042,7 @@ function renderTraces(result) {
 }
 
 async function loadTraces() {
-  elements["traces-summary"].textContent = "Traces werden geladen …";
+  elements["traces-summary"].textContent = uiText("Traces werden geladen …");
   const result = await api("api/traces");
   renderTraces(result);
   return result;
@@ -4057,7 +4060,7 @@ async function runHaObjectTest(object, button) {
   const originalLabel = button?.textContent || "Testlauf";
   if (button) {
     button.disabled = true;
-    button.textContent = "Läuft…";
+    button.textContent = uiText("Läuft…");
   }
   elements["trace-detail-summary"].textContent = `${object.entityId} wird gestartet …`;
   elements["trace-detail"].textContent = "";
@@ -4080,7 +4083,7 @@ async function runHaObjectTest(object, button) {
     if (latest) {
       await loadTraceDetail(latest);
     } else {
-      elements["trace-detail-summary"].textContent = "Testlauf gestartet, aber noch kein neuer Trace gefunden.";
+      elements["trace-detail-summary"].textContent = uiText("Testlauf gestartet, aber noch kein neuer Trace gefunden.");
       elements["trace-detail"].textContent = JSON.stringify(result.traceHint || result, null, 2);
     }
   } catch (error) {
@@ -4097,7 +4100,7 @@ async function runHaObjectTest(object, button) {
 
 async function loadTraceDetail(entry) {
   if (!entry.runId) {
-    elements["trace-detail-summary"].textContent = "Dieser Trace hat keine Run-ID.";
+    elements["trace-detail-summary"].textContent = uiText("Dieser Trace hat keine Run-ID.");
     elements["trace-detail"].textContent = JSON.stringify(entry.summary || entry, null, 2);
     return;
   }
@@ -4115,7 +4118,7 @@ async function renderTemplate() {
   const template = elements["template-input"].value;
   elements["template-render"].disabled = true;
   elements["template-result"].className = "template-result";
-  elements["template-result"].textContent = "Template wird gerendert …";
+  elements["template-result"].textContent = uiText("Template wird gerendert …");
   try {
     const result = await api("api/template/render", {
       method: "POST",
@@ -4202,7 +4205,7 @@ async function openResourceEditor(path, line = 0) {
 }
 
 function closeResourceEditor() {
-  if (state.resource.dirty && !confirm("Ungespeicherte Änderungen verwerfen?")) return;
+  if (state.resource.dirty && !confirm(uiText("Ungespeicherte Änderungen verwerfen?"))) return;
   state.resource.dirty = false;
   openScriptManager();
 }
@@ -4237,7 +4240,7 @@ function resetSearchPreview() {
   state.searchPreview = null;
   elements["replace-apply"].disabled = true;
   elements["replace-summary"].className = "import-summary";
-  elements["replace-summary"].textContent = "Die Eingaben wurden noch nicht geprüft.";
+  elements["replace-summary"].textContent = uiText("Die Eingaben wurden noch nicht geprüft.");
   elements["replace-file-list"].replaceChildren();
 }
 
@@ -4276,7 +4279,7 @@ async function previewSearchReplace() {
 
 async function applySearchReplace() {
   if (state.dirty || state.configurationDirty || state.resource.dirty) {
-    toast("Speichere zuerst alle geöffneten Änderungen.", "error");
+    toast(uiText("Speichere zuerst alle geöffneten Änderungen."), "error");
     return;
   }
   const preview = state.searchPreview;
@@ -4320,7 +4323,7 @@ async function refreshFiles() {
 }
 
 async function openFile(path, force = false) {
-  if (!force && state.dirty && !confirm("Ungespeicherte Änderungen verwerfen?")) return;
+  if (!force && state.dirty && !confirm(uiText("Ungespeicherte Änderungen verwerfen?"))) return;
   try {
     const file = await api(`api/file?path=${encodeURIComponent(path)}`);
     openScriptManager();
@@ -4565,7 +4568,7 @@ function dependencyReferenceItem(reference, graph, incoming = false) {
 
 async function renameScriptDefinition(script) {
   if (state.dirty) {
-    toast("Speichere zuerst die aktuellen Änderungen.", "error");
+    toast(uiText("Speichere zuerst die aktuellen Änderungen."), "error");
     return;
   }
   const newId = prompt(`Neue ID für ${script.entityId}`, script.id);
@@ -4615,12 +4618,12 @@ function renderDependencies(result) {
     const goTo = document.createElement("button");
     goTo.type = "button";
     goTo.className = "dependency-action";
-    goTo.textContent = "Öffnen";
+    goTo.textContent = uiText("Öffnen");
     goTo.addEventListener("click", () => jumpToLine(script.line));
     const rename = document.createElement("button");
     rename.type = "button";
     rename.className = "dependency-action";
-    rename.textContent = "Umbenennen";
+    rename.textContent = uiText("Umbenennen");
     rename.addEventListener("click", () => renameScriptDefinition(script));
     actions.append(goTo, rename);
     item.append(label, actions);
@@ -4698,7 +4701,7 @@ function scheduleFlow() {
 function scheduleValidation() {
   clearTimeout(validationTimer);
   elements["validation-status"].className = "validation-status neutral";
-  elements["validation-status"].textContent = "Prüfe …";
+  elements["validation-status"].textContent = uiText("Prüfe …");
   elements["analysis-summary"].className = "analysis-summary checking";
   elements["analysis-summary"].innerHTML = "<strong>Package-Prüfung</strong><span>Analyse läuft …</span>";
   validationTimer = setTimeout(async () => {
@@ -4814,7 +4817,7 @@ function openCompletion() {
   const items = completionCandidates(range.token);
   if (!items.length) {
     hideCompletion();
-    toast("Keine passenden Vorschläge gefunden.", "error");
+    toast(uiText("Keine passenden Vorschläge gefunden."), "error");
     return;
   }
   state.completion = { open: true, items, index: 0, start: range.start, end: range.end };
@@ -4913,7 +4916,7 @@ async function createFile(event) {
     openScriptManager();
     await openFile(file.path, true);
     renderFileHomeAssistantCheck(file.configurationCheck);
-    toast("Skriptdatei angelegt", "success");
+    toast(uiText("Skriptdatei angelegt"), "success");
   } catch (error) { toast(error.message, "error"); }
 }
 
@@ -4936,14 +4939,14 @@ async function duplicateCurrent() {
     await refreshFiles();
     await openFile(file.path, true);
     renderFileHomeAssistantCheck(file.configurationCheck);
-    toast("Datei dupliziert", "success");
+    toast(uiText("Datei dupliziert"), "success");
   } catch (error) { toast(error.message, "error"); }
 }
 
 async function renameCurrent() {
   if (!state.selected) return;
   if (state.dirty) {
-    toast("Bitte speichere die Änderungen vor dem Umbenennen.", "error");
+    toast(uiText("Bitte speichere die Änderungen vor dem Umbenennen."), "error");
     return;
   }
   const path = prompt("Neuer Dateipfad innerhalb von packages", state.selected.path);
@@ -4955,7 +4958,7 @@ async function renameCurrent() {
     });
     await refreshFiles();
     await openFile(file.path, true);
-    toast("Datei umbenannt", "success");
+    toast(uiText("Datei umbenannt"), "success");
   } catch (error) { toast(error.message, "error"); }
 }
 
@@ -4970,7 +4973,7 @@ async function deleteCurrent() {
     elements["analysis-summary"].innerHTML = "<strong>Package-Prüfung</strong><span>Öffne eine Datei, um Hinweise zu sehen.</span>";
     elements["analysis-list"].replaceChildren();
     await refreshFiles();
-    toast("Datei in den Papierkorb verschoben", "success");
+    toast(uiText("Datei in den Papierkorb verschoben"), "success");
   } catch (error) { toast(error.message, "error"); }
 }
 
@@ -5099,7 +5102,7 @@ elements["branch-select"].addEventListener("change", () => {
   state.branchPreview = null;
   elements["branch-merge"].disabled = true;
   elements["branch-diff"].classList.add("hidden");
-  elements["branch-summary"].textContent = "Noch kein Branch-Vergleich ausgeführt.";
+  elements["branch-summary"].textContent = uiText("Noch kein Branch-Vergleich ausgeführt.");
 });
 elements["remote-save"].addEventListener("click", saveRemoteConfiguration);
 elements["remote-fetch"].addEventListener("click", () => synchronizeRemote("fetch"));
@@ -5213,7 +5216,7 @@ elements["traces-refresh"].addEventListener("click", () => loadTraces().catch((e
 elements["trace-search"].addEventListener("input", () => renderTraces(state.traces));
 elements["trace-domain"].addEventListener("change", () => renderTraces(state.traces));
 elements["trace-clear-detail"].addEventListener("click", () => {
-  elements["trace-detail-summary"].textContent = "Wähle eine Ausführung aus.";
+  elements["trace-detail-summary"].textContent = uiText("Wähle eine Ausführung aus.");
   elements["trace-detail"].textContent = "";
 });
 elements["resource-close"].addEventListener("click", closeResourceEditor);

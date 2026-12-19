@@ -1,5 +1,7 @@
 # HA Maintenance Hub
 
+[Deutsch](README.md) · [English](README.en.md)
+
 [![Stars](https://img.shields.io/github/stars/404GamerNotFound/ha-app-yaml-manager?style=for-the-badge&logo=github&logoColor=white&label=Stars&color=blue)](https://github.com/404GamerNotFound/ha-app-yaml-manager/stargazers)
 [![Sponsors](https://img.shields.io/github/sponsors/404GamerNotFound?style=for-the-badge&logo=github&logoColor=white&label=Sponsors&color=blue)](https://github.com/sponsors/404GamerNotFound)
 [![PayPal](https://img.shields.io/badge/PayPal-ME-blue?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/paypalme/TonyBrueser)

@@ -387,7 +387,11 @@ def merge_git_branch(raw_branch: Any, state_version: Any) -> dict[str, Any]:
             validate_branch_yaml(preview["target"], preview["files"])
             backup_changed_yaml(preview["files"])
             merge = run_git(
-                ["merge", "--no-commit", "--no-ff", preview["branch"]],
+                [
+                    "-c", "user.name=HA Maintenance Hub",
+                    "-c", "user.email=ha-maintenance-hub@local",
+                    "merge", "--no-commit", "--no-ff", preview["branch"],
+                ],
                 allowed_codes=(0, 1),
             )
             if merge.returncode != 0:
